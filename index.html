@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: #1a1a2e;
+    color: #fff;
+  }
+  .container { text-align: center; padding: 24px; }
+  .phase { font-size: 1.2rem; color: #aaa; margin-bottom: 8px; }
+  .round { font-size: 1rem; color: #888; margin-bottom: 24px; }
+  .timer {
+    font-size: 6rem;
+    font-weight: bold;
+    letter-spacing: 4px;
+    margin-bottom: 32px;
+  }
+  .timer.focus { color: #e94560; }
+  .timer.rest  { color: #0f9b8e; }
+  .controls { display: flex; gap: 16px; justify-content: center; margin-bottom: 32px; }
+  button {
+    padding: 12px 28px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    background: #16213e;
+    color: #fff;
+    border: 1px solid #333;
+    transition: background 0.2s;
+  }
+  button:hover { background: #0f3460; }
+  button#startBtn { background: #e94560; border-color: #e94560; }
+  button#startBtn:hover { background: #c73652; }
+  .rounds-select { color: #aaa; font-size: 0.95rem; }
+  .rounds-select select {
+    background: #16213e;
+    color: #fff;
+    border: 1px solid #333;
+    padding: 4px 8px;
+    border-radius: 4px;font-size: 0.95rem;
+  }
+  .done { font-size: 1.5rem; color: #f5c518; margin-top: 16px; display: none; }
+  @media (max-width: 480px) {
+    .timer { font-size: 4rem; }
+    button { padding: 14px 24px; font-size: 1.1rem; }
+    .controls { flex-direction: column; align-items: center; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="phase" id="phase">🍅 专注时间</div>
+  <div class="round" id="round">第 1 轮 / 共 3 轮</div>
+  <div class="timer focus" id="timer">50:00</div>
+  <div class="controls">
+    <button id="startBtn" onclick="toggleStart()">开始</button>
+    <button onclick="reset()">重置</button>
+  </div>
+  <div class="rounds-select">
+    循环次数：
+    <select id="roundSelect" onchange="changeRounds()">
+      <option value="2">2 次</option>
+      <option value="3" selected>3 次</option>
+    </select>
+  </div>
+  <div class="done" id="done">🎉 全部完成！好好休息吧</div>
+</div>
+
+<script>
+const FOCUS = 50 * 60;
+const REST  = 10 * 60;
+
+let totalRounds = 3;
+let currentRound = 1;
+let isFocus = true;
+let timeLeft = FOCUS;
+let running = false;
+let interval = null;
+
+const timerEl  = document.getElementById('timer');
+const phaseEl  = document.getElementById('phase');
+const roundEl  = document.getElementById('round');
+const startBtn = document.getElementById('startBtn');
+const doneEl   = document.getElementById('done');
+
+function fmt(s) {
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+function updateDisplay() {
+  timerEl.textContent = fmt(timeLeft);
+  timerEl.className = 'timer ' + (isFocus ? 'focus' : 'rest');
+  phaseEl.textContent = isFocus ? '🍅 专注时间' : '☕ 休息时间';
+  roundEl.textContent = `第 ${currentRound} 轮 / 共 ${totalRounds} 轮`;
+}
+
+function beep() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.frequency.value = 880;
+  gain.gain.setValueAtTime(0.3, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+  osc.start(); osc.stop(ctx.currentTime + 0.8);
+}
+
+function tick() {
+  if (timeLeft > 0) { timeLeft--; updateDisplay(); return; }
+  beep();
+  if (isFocus) {
+    isFocus = false;
+    timeLeft = REST;
+  } else {
+    if (currentRound >= totalRounds) {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = '开始';
+      doneEl.style.display = 'block';
+      return;
+    }
+    currentRound++;
+    isFocus = true;
+    timeLeft = FOCUS;
+  }
+  updateDisplay();
+}
+
+function toggleStart() {
+  if (running) {
+    clearInterval(interval);
+    running = false;
+    startBtn.textContent = '继续';
+  } else {
+    interval = setInterval(tick, 1000);
+    running = true;
+    startBtn.textContent = '暂停';
+    doneEl.style.display = 'none';
+  }
+}
+
+function reset() {
+  clearInterval(interval);
+  running = false;
+  currentRound = 1;
+  isFocus = true;
+  timeLeft = FOCUS;
+  startBtn.textContent = '开始';
+  doneEl.style.display = 'none';
+  updateDisplay();
+}
+
+function changeRounds() {
+  totalRounds = parseInt(document.getElementById('roundSelect').value);
+  reset();
+}
+
+updateDisplay();
+</script>
+</body>
+</html>
